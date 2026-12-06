@@ -4,7 +4,7 @@ import scipy.sparse.linalg as spla
 import matplotlib.pyplot as plt
 
 # Setup parameters
-N = 64
+N = 128
 dx = dt = 1.0 / N
 epsilon = dx
 tfinal = 50.0
@@ -39,12 +39,25 @@ def phiODE(phi0, t):
 time = np.zeros(nsteps + 1)
 mass = np.zeros(nsteps + 1)
 mass[0] = U.sum() * dx**2 # intial condition using the integral
+U0 = U.sum()
 
+'''
 for n in range(1, nsteps + 1):
     Ustar = solve(U)
     U = phiODE(Ustar, dt)
     time[n] = n * dt
     mass[n] = U.sum() * dx**2
+'''
+
+for n in range(1, nsteps + 1):
+    Ustar = solve(U)
+    Uss = phiODE(Ustar, dt)
+    Fsqrt = 0.5 * (Uss ** 2 - 1)
+    beta = (1 / dt) * ((U0 - Uss.sum()) / Fsqrt.sum())
+    U = dt * beta * Fsqrt + Uss
+    time[n] = n * dt
+    mass[n] = U.sum() * dx**2
+
 
 # Plotting results 
 x = (np.arange(N) + 0.5) * dt
