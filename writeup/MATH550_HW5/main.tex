@@ -1,0 +1,139 @@
+\documentclass[answers]{exam}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption} % \captionof: floats are not allowed inside solution boxes
+
+\begin{document}
+
+\begin{center}
+  {\Large\textbf{MATH550A Homework 3: The Allen--Cahn Equation}}
+\end{center}
+
+Throughout, the domain is $[0,1]\times[0,1]$ with $N = 128$ cells in each
+direction, $\Delta x = \Delta y = 1/N$, $\epsilon = \Delta x$, and
+\[
+  F(\phi) = \frac{(\phi^2-1)^2}{4}, \qquad F'(\phi) = \phi^3 - \phi .
+\]
+
+\section*{1) Basic Operator Splitting}
+
+\begin{enumerate}
+  \item Solve
+  \[
+    \frac{\phi^{*} - \phi^n}{\Delta t} = \epsilon^2 \mathrm{L}\phi^{*}.
+  \]
+  \begin{solution}
+    Isolating $\phi^n$ onto one side shows us that this is the backward Euler step. 
+    \[\phi^n = (I - \Delta t \epsilon^2 L)\phi^{*}.\]
+    The matrix $(I - \Delta t \epsilon^2 L)$ does not change for each time step, so I computed its sparse LU factorization once before the time loop and reused it to solve $\phi^*$ at every step.
+  \end{solution}
+
+  \item Find $\phi^{\text{ODE}}[t_f, \phi_0]$.
+  \begin{solution}
+    Step 2 solves the reaction part of the equation, $\phi_t = - F'(\phi)$, with the initial parameter $\phi_0$. Since $F'(\phi) = \phi(\phi^2-1)$, 
+    \[\frac{d\phi}{dt} = - \phi(\phi^2 - 1) = \phi(1 - \phi^2).\]
+    Separating variables,
+    \[\frac{d\phi}{\phi(1 - \phi^2)} = dt.\]
+    By partial fractions, 
+    \[\frac{1}{\phi(1 - \phi^2)} = \frac{1}{\phi} + \frac{\phi}{1 - \phi^2}\]
+    Integrating both sides, 
+    \[\int \frac{1}{\phi} d \phi + \int \frac{\phi}{1 - \phi^2} = \int dt.\]
+    For the second integral, substitute $u = 1 - \phi^2$, $du = - 2 \phi d\phi$
+    \[\int \frac{\phi}{1 - \phi^2} d \phi = \frac{1}{2} \int \frac{1}{u} du = - \frac{1}{2} \ln |1 - \phi^2|.\]
+    Therefore, 
+    \begin{align*}
+        \ln |\phi| - \frac{1}{2} \ln |1 - \phi^2 | &= t + C \\
+        \ln \frac{\phi^2}{|1 - \phi^2|} &= 2t + 2C \\
+        \frac{\phi^2}{1 - \phi^2} &= K e^{2t} \\
+    \end{align*}
+    where $K$ absorbs $e^{2C}$ . At $t = 0$, $\phi = \phi_0$, so 
+    \[K = \frac{\phi_0^2}{1 - \phi_0^2}\]
+    solving for $\phi^2$ gives 
+    \[\phi = \frac{\phi_0}{\sqrt{\phi_0^2  + ( 1- \phi_0^2) e^{-2t_f}}}\]
+  \end{solution}
+
+  \item Results and choice of $\Delta t$.
+  \begin{solution}
+    \begin{center}
+        \includegraphics[width=0.9\textwidth]{figures/Allen.png}
+        \captionof{figure}{$\phi$ at $t = 50$ and $\int \phi dxdy$ versus time}
+    \end{center}
+    Figure 1 shows the solution at $t = 50$ and the total mass over time for $\Delta t = \Delta x$. The random initial parameter separates into smooth regions of $\phi = \pm 1$ during roughly the first 10 seconds and then coarsens slowly. The total mass starts at 0 but drifts once the phases form.
+  \end{solution}
+\end{enumerate}
+
+\section*{2) Conservative Allen--Cahn (don't tread on my integral)}
+
+\begin{enumerate}
+  \item Show that if
+  \[
+    \beta(t) = \frac{\displaystyle\int_{[0,1]\times[0,1]} F'(\phi)\, dx\,dy}
+                    {\displaystyle\int_{[0,1]\times[0,1]} \sqrt{F(\phi)}\, dx\,dy},
+  \]
+  then the modified Allen--Cahn equation
+  \begin{equation}
+    \phi_t = \epsilon^2 \nabla^2 \phi - F'(\phi) + \beta(t)\sqrt{F(\phi)}
+    \label{eq:modified-ac}
+  \end{equation}
+  (with the same BCs and ICs as before) conserves the total mass.
+  \begin{solution}
+    Let $\Omega = [0, 1] \times [0, 1]$ and $M(t) = \int_{\Omega} \phi dxdy$. Then 
+    \[\frac{dM}{dt} = \int_{\Omega} \phi_t dxdy = \epsilon^2 \int_{\Omega} \nabla^2 \phi dxdy - \int_{\Omega} F'(\phi) dxdy + \int_{\Omega} \beta (t) \sqrt{F(\phi)} dxdy\]
+    Since $\nabla^2 \phi = \nabla \cdot (\nabla \phi)$, the divergence theorem turns this into a boundary integral. 
+    \begin{align*}
+        \epsilon^2 \int_{\Omega} \nabla^2 \phi dxdy &= \epsilon^2 \int_0^1 \int_0^1 \phi_{xx}dxdy + \epsilon^2 \int_0^1 \int_0^1 \phi_{yy} dy dx \\
+        &= \epsilon^2 \int_0^1 ( \phi_x(1, y, t) - \phi_x (0,y,t)) dy + \epsilon^2 \int_0^1 ( \phi_y(x, 1, t) - \phi_y (x,0,t)) dx \\
+        &= 0
+    \end{align*}
+    because the boundary conditions give $\phi_x = 0$ at $x = 0,1 $ and $\phi_y = 0$ at $y = 0,1$. \\
+    $\beta(t)$ depends only on $t$, so it comes out of the integral. Substituting its defintion, 
+    \begin{align*}
+        \frac{dM}{dt} &= - \int_{\Omega} F'(\phi) dxdy + \frac{\int_{\Omega} F'(\phi) dxdy}{\int_{\Omega} \sqrt{F(\phi)} dxdy} \int_{\Omega} \sqrt{F(\phi)}\,dxdy \\
+        &= - \int_{\Omega} F'(\phi) dxdy + \int_{\Omega} F'(\phi) dxdy \\
+        &= 0
+    \end{align*}
+    Hence $M(t) = M(0)$ for all $t$ and thus the modified Allen-Cahn equation conserves the total mass.
+  \end{solution}
+
+  \item Modify the splitting scheme and find $\beta^{n+1}$.
+  \begin{solution}
+    For the modified Allen-Cahn equation there is three steps. The first stays the same, the second computes $\phi^{**}$, and for the last step multiplying this by $\Delta t$ and summing over all of the grid points gives
+    \[\sum_{i,j}^{m} \phi_{ij}^{n+1} - \sum_{i,j}^{m} \phi_{ij}^{**} = \Delta t \beta^{n+1} \sum_{i,j}^{m} \sqrt{F(\phi_{ij}^{**})}\]
+    For the discrete mass to be conserved, $\sum \phi_{ij}^{n+1} = \sum \phi_{ij}^{n}$, and since every previous step also is conversed, this means $\sum \phi_{ij}^{n+1} = \sum \phi_{ij}^{0}$. Substituting and solving gives 
+    \[\beta^{n+1} = \frac{1}{\Delta t} \frac{\sum_{ij} (\phi_{ij}^0 - \phi_{ij}^{**})}{\sum_{ij} \sqrt{F(\phi_{ij}^{**})}}\]
+  \end{solution}
+
+  \item Show numerically that the sum is conserved.
+  \begin{solution}
+    \begin{center}
+        \includegraphics[width=0.9\textwidth]{figures/AllenMod.png}
+        \captionof{figure}{$\phi$ at $t = 50$ and $\int \phi dxdy$ versus time for modified Allen Cahn equation}
+    \end{center}
+    Figure 2 shows that the modified solution at $t = 50$ looks similar to the original solution shown in Figure 1. Figure 2 also shows that the mass in the system vs time does not change very much with the scale being $1e-17$. 
+    \begin{center}
+        \includegraphics[width=0.9\textwidth]{figures/MassComparison.png}
+        \captionof{figure}{Total mass versus time for the original splitting scheme (problem 1) and the mass-conserving scheme (problem 2).}
+    \end{center}
+    Figure 3 compares the total mass for the scheme from problem 1 and the modified scheme. 
+  \end{solution}
+\end{enumerate}
+
+\section*{3) Charlie's rule: play around with your code!}
+
+\begin{solution}
+    I experimented with different initial conditions to see what patterns form. I drew a cat in Desmos, rescaled the equations to fit the unit square we are working with, and built the initial condition from them. The head and ears are $\phi = 1$, the background, eye, nose, mouth, and inner ears are $\phi = -1$, and the pupils are $\phi = 1$.
+    \begin{center}
+        \includegraphics[width=0.9\textwidth]{figures/cat.png}
+        \captionof{figure}{Evolution of the cat initial condition at $t = 0, 1, 5, 10, 20, 50$.}
+    \end{center}
+    Figure 4 shows the evolution under the modified Allen Cahn equation scheme. The jagged pixel edges smooth out within the first time unit. After that, the features disappear in order of size. The thin mouth and nose go first, the eyes pinch into dots and close, and the ears round off. This is because the Allen-Cahn equation causes smaller domains to shrink and vanish in favor of larger more uniform regions. We can see this also happening when the initial condition is random in Figure 5. In Figure 5, starting at $t = 20$ we can see a dot develop around $(0.8, 0.3)$ which gets smaller as time continues and no longer exists when $t = 60$.
+    \begin{center}
+        \includegraphics[width=0.9\textwidth]{figures/MultipleTimes.png}
+        \captionof{figure}{Evolution of the random initial condition at $t = 10, 20, 30, 40, 50, 60$.}
+    \end{center}
+    The modified Allen-Cahn equation still eliminates small regions even though it conserves mass, because it only conserves the total mass, not the mass of each region. The dynamics still decrease the energy, which here is dominated by the total length of the interfaces. For a fixed total area, a few large regions have much less boundary than many small, ones, so small regions shrink and their mass is redistributed to the larger regions, which grow slightly to keep the total fixed
+\end{solution}
+
+\end{document}
