@@ -14,6 +14,7 @@ nsteps = round(tfinal / dt)
 rng = np.random.default_rng(0)
 U = epsilon * rng.standard_normal(N * N)
 U = U - U.mean()
+UMod = U.copy()
 
 # Finite difference matrix for Laplacian
 e = np.ones(N)
@@ -39,27 +40,31 @@ def phiODE(phi0, t):
 time = np.zeros(nsteps + 1)
 mass = np.zeros(nsteps + 1)
 mass[0] = U.sum() * dx**2 # intial condition using the integral
-U0 = U.sum()
 
-'''
+timeMod = np.zeros(nsteps + 1)
+massMod = np.zeros(nsteps + 1)
+massMod[0] = U.sum() * dx**2
+U0Mod = U.sum()
+
+
 for n in range(1, nsteps + 1):
     Ustar = solve(U)
     U = phiODE(Ustar, dt)
     time[n] = n * dt
     mass[n] = U.sum() * dx**2
-'''
 
 for n in range(1, nsteps + 1):
-    Ustar = solve(U)
-    Uss = phiODE(Ustar, dt)
+    UstarMod = solve(UMod)
+    Uss = phiODE(UstarMod, dt)
     Fsqrt = 0.5 * (Uss ** 2 - 1)
-    beta = (1 / dt) * ((U0 - Uss.sum()) / Fsqrt.sum())
-    U = dt * beta * Fsqrt + Uss
-    time[n] = n * dt
-    mass[n] = U.sum() * dx**2
+    beta = (1 / dt) * ((U0Mod - Uss.sum()) / Fsqrt.sum())
+    UMod = dt * beta * Fsqrt + Uss
+    timeMod[n] = n * dt
+    massMod[n] = UMod.sum() * dx**2
 
 
 # Plotting results 
+"""
 x = (np.arange(N) + 0.5) * dt
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 6))
 
@@ -74,4 +79,12 @@ ax2.set_ylabel(r"$\int \phi (x,y,t) \, dx\, dy$")
 ax2.set_title("Total mass")
 
 plt.tight_layout()
+plt.show()
+"""
+plt.plot(time, mass, label="Original Method")
+plt.plot(timeMod, massMod, label="Modified Method")
+plt.xlabel("time (s)")
+plt.ylabel(r"$\int \phi (x,y,t) \, dx\, dy$")
+plt.legend()
+plt.title("Total mass comparison between original and modified methods")
 plt.show()
